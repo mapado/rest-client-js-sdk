@@ -439,6 +439,11 @@ class AbstractClient<D extends MetadataDefinition> {
   ): Promise<Response> {
     return this.#tokenStorage
       .refreshToken()
+      .catch((e) => {
+        this._handleRefreshTokenFailure(e);
+
+        throw e;
+      })
       .then(() => {
         // eslint-disable-next-line prefer-const
         let { headers, ...rest } = requestParams;
@@ -449,11 +454,6 @@ class AbstractClient<D extends MetadataDefinition> {
         };
 
         return this._fetchWithToken(input, updatedRequestParams);
-      })
-      .catch((e) => {
-        this._handleRefreshTokenFailure(e);
-
-        throw e;
       });
   }
 

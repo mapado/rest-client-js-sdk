@@ -884,7 +884,31 @@ describe('Fix bugs', () => {
     await SomeInnerSdk.getRepository('test').find(1);
   });
 
-  const findWithFailingRefresh = async (refreshResponse) => {
+  const accessDenied = () =>
+    new Response(
+      JSON.stringify({
+        error: 'access_denied',
+        error_description: 'The access token provided has expired.',
+      }),
+      { status: 401 }
+    );
+
+  const refreshedToken = (accessToken, refreshToken) =>
+    new Response(
+      JSON.stringify({
+        access_token: accessToken,
+        expires_in: 3600,
+        token_type: 'bearer',
+        scope: 'scope1 scope2',
+        refresh_token: refreshToken,
+      })
+    );
+
+  // each request gets the response mocked for its refresh token or its access token
+  const findWithRefresh = async (
+    refreshResponseByRefreshToken,
+    apiResponseByAccessToken
+  ) => {
     const onRefreshTokenFailure = vi.fn(() => {});
 
     fetchMock(
@@ -901,22 +925,26 @@ describe('Fix bugs', () => {
         })
       )
     );
-    fetchMock(
-      (input, options) =>
-        getInputUrl(input) === 'https://oauth.me/' &&
-        new URLSearchParams(options.body || '').get('refresh_token') ===
-          'refresh_token',
-      refreshResponse
+    Object.entries(refreshResponseByRefreshToken).forEach(
+      ([refreshToken, response]) => {
+        fetchMock(
+          (input, options) =>
+            getInputUrl(input) === 'https://oauth.me/' &&
+            new URLSearchParams(options.body || '').get('refresh_token') ===
+              refreshToken,
+          response
+        );
+      }
     );
-    fetchMock(
-      (input) => Boolean(getInputUrl(input).match(/test\/1$/)),
-      new Response(
-        JSON.stringify({
-          error: 'access_denied',
-          error_description: 'The access token provided has expired.',
-        }),
-        { status: 401 }
-      )
+    Object.entries(apiResponseByAccessToken).forEach(
+      ([accessToken, response]) => {
+        fetchMock(
+          (input, options) =>
+            Boolean(getInputUrl(input).match(/test\/1$/)) &&
+            options.headers.Authorization === `Bearer ${accessToken}`,
+          response
+        );
+      }
     );
 
     const tokenGenerator = new PasswordGenerator({
@@ -960,6 +988,12 @@ describe('Fix bugs', () => {
       hasAccessToken: await SomeInnerSdk.tokenStorage.hasAccessToken(),
     };
   };
+
+  const findWithFailingRefresh = (refreshResponse) =>
+    findWithRefresh(
+      { refresh_token: refreshResponse },
+      { an_access_token: accessDenied() }
+    );
 
   test.each([
     ['invalid_grant', errors.InvalidGrantError],
@@ -1009,6 +1043,52 @@ describe('Fix bugs', () => {
       expect(onRefreshTokenFailure).not.toHaveBeenCalled();
     }
   );
+
+  test('a refetch failing after a successful refresh keeps the token and does not call `onRefreshTokenFailure`', async () => {
+    const { error, onRefreshTokenFailure, hasAccessToken } =
+      await findWithRefresh(
+        {
+          refresh_token: refreshedToken(
+            'a_refreshed_token',
+            're_refresh_token'
+          ),
+        },
+        {
+          an_access_token: accessDenied(),
+          a_refreshed_token: new Response('<html>Bad Gateway</html>', {
+            status: 502,
+          }),
+        }
+      );
+
+    expect(error).toBeInstanceOf(errors.HttpError);
+    expect(hasAccessToken).toBe(true);
+    expect(onRefreshTokenFailure).not.toHaveBeenCalled();
+  });
+
+  test('a refresh token refused while refetching calls `onRefreshTokenFailure` once', async () => {
+    const { error, onRefreshTokenFailure, hasAccessToken } =
+      await findWithRefresh(
+        {
+          refresh_token: refreshedToken(
+            'a_refreshed_token',
+            're_refresh_token'
+          ),
+          re_refresh_token: new Response(
+            JSON.stringify({ error: 'invalid_grant' }),
+            { status: 400 }
+          ),
+        },
+        {
+          an_access_token: accessDenied(),
+          a_refreshed_token: accessDenied(),
+        }
+      );
+
+    expect(error).toBeInstanceOf(errors.InvalidGrantError);
+    expect(hasAccessToken).toBe(false);
+    expect(onRefreshTokenFailure).toHaveBeenCalledTimes(1);
+  });
 });
 
 describe('Test unit of work', () => {
