@@ -1,5 +1,10 @@
 import URI from 'urijs';
-import { OauthError, getHttpErrorFromResponse } from '../ErrorFactory';
+import {
+  InvalidGrantError,
+  InvalidScopeError,
+  OauthError,
+  getHttpErrorFromResponse,
+} from '../ErrorFactory';
 import type ClassMetadata from '../Mapping/ClassMetadata';
 
 import type RestClientSdk from '../RestClientSdk';
@@ -573,7 +578,12 @@ class AbstractClient<D extends MetadataDefinition> {
   }
 
   private _handleRefreshTokenFailure(error: Error): void {
-    if (error instanceof OauthError) {
+    // only a refusal of the refresh token by the authorization server ends the session:
+    // a transient failure (5xx, non-JSON body) keeps the token for a later retry
+    if (
+      error instanceof InvalidGrantError ||
+      error instanceof InvalidScopeError
+    ) {
       this.#tokenStorage.logout().then(() => {
         if (this.sdk.config.onRefreshTokenFailure) {
           this.sdk.config.onRefreshTokenFailure(error);

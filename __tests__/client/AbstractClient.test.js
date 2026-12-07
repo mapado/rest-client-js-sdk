@@ -884,7 +884,7 @@ describe('Fix bugs', () => {
     await SomeInnerSdk.getRepository('test').find(1);
   });
 
-  test('If a refresh token fail, we should call the `onRefreshTokenFailure` callback', async () => {
+  const findWithFailingRefresh = async (refreshResponse) => {
     const onRefreshTokenFailure = vi.fn(() => {});
 
     fetchMock(
@@ -906,15 +906,7 @@ describe('Fix bugs', () => {
         getInputUrl(input) === 'https://oauth.me/' &&
         new URLSearchParams(options.body || '').get('refresh_token') ===
           'refresh_token',
-      new Response(
-        JSON.stringify({
-          error: 'invalid_grant',
-          error_description: 'The refresh token is invalid.',
-          hint: 'Token has been revoked',
-          message: 'The refresh token is invalid.',
-        }),
-        { status: 401 }
-      )
+      refreshResponse
     );
     fetchMock(
       (input) => Boolean(getInputUrl(input).match(/test\/1$/)),
@@ -934,10 +926,8 @@ describe('Fix bugs', () => {
       clientSecret: 'clientSecret',
     });
 
-    const storage = new MockStorage();
-
     const SomeInnerSdk = new RestClientSdk(
-      new TokenStorage(tokenGenerator, storage),
+      new TokenStorage(tokenGenerator, new MockStorage()),
       {
         path: 'api.me',
         scheme: 'https',
@@ -952,12 +942,73 @@ describe('Fix bugs', () => {
       password: 'bar',
     });
 
-    await SomeInnerSdk.getRepository('test')
+    const error = await SomeInnerSdk.getRepository('test')
       .find(1)
-      .catch(() => {
-        expect(onRefreshTokenFailure).toHaveBeenCalled();
-      });
-  });
+      .then(
+        () => null,
+        (e) => e
+      );
+
+    // the logout and the callback run after the rejection
+    await new Promise((resolve) => {
+      setTimeout(resolve, 0);
+    });
+
+    return {
+      error,
+      onRefreshTokenFailure,
+      hasAccessToken: await SomeInnerSdk.tokenStorage.hasAccessToken(),
+    };
+  };
+
+  test.each([
+    ['invalid_grant', errors.InvalidGrantError],
+    ['invalid_scope', errors.InvalidScopeError],
+  ])(
+    'a refresh token refused with `%s` removes the token and calls `onRefreshTokenFailure`',
+    async (oauthError, ErrorClass) => {
+      const { error, onRefreshTokenFailure, hasAccessToken } =
+        await findWithFailingRefresh(
+          new Response(
+            JSON.stringify({
+              error: oauthError,
+              error_description: 'The refresh token is invalid.',
+            }),
+            { status: 400 }
+          )
+        );
+
+      expect(error).toBeInstanceOf(ErrorClass);
+      expect(hasAccessToken).toBe(false);
+      expect(onRefreshTokenFailure).toHaveBeenCalledWith(error);
+    }
+  );
+
+  test.each([
+    [
+      'a 502 with a non-JSON body',
+      () => new Response('<html>Bad Gateway</html>', { status: 502 }),
+    ],
+    [
+      'a 503 `temporarily_unavailable`',
+      () =>
+        new Response(JSON.stringify({ error: 'temporarily_unavailable' }), {
+          status: 503,
+        }),
+    ],
+    ['a 200 with a non-JSON body', () => new Response('not json')],
+  ])(
+    'a refresh failing with %s keeps the token and does not call `onRefreshTokenFailure`',
+    async (_label, makeResponse) => {
+      const { error, onRefreshTokenFailure, hasAccessToken } =
+        await findWithFailingRefresh(makeResponse());
+
+      expect(error).toBeInstanceOf(errors.OauthError);
+      expect(error).not.toBeInstanceOf(errors.InvalidGrantError);
+      expect(hasAccessToken).toBe(true);
+      expect(onRefreshTokenFailure).not.toHaveBeenCalled();
+    }
+  );
 });
 
 describe('Test unit of work', () => {

@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- A failed token refresh only removes the stored token and calls `onRefreshTokenFailure` when the authorization server rejects the refresh token (`InvalidGrantError` or `InvalidScopeError`): a transient failure, such as a 5xx or a non-JSON body, now rejects the request but keeps the token
+
 ## 7.8.0
 
 - Add `generatePkceCodes`, `generateCodeChallenge` and `generateOAuthState` to prepare the authorize redirect of an authorization code flow with PKCE
