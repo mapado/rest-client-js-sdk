@@ -240,7 +240,11 @@ describe('Test Client', () => {
       'https://api.me/foo/8',
       new Response(JSON.stringify({ '@id': '/v2/tests/8' }))
     );
-    await SomeSdkNoPrefix.getRepository('test').find(8, {}, { basePath: '/foo' });
+    await SomeSdkNoPrefix.getRepository('test').find(
+      8,
+      {},
+      { basePath: '/foo' }
+    );
 
     fetchMock.get(
       'https://api.me/foo?q=test&foo=bar',
@@ -255,7 +259,10 @@ describe('Test Client', () => {
       'https://api.me/foo',
       new Response(JSON.stringify([{ '@id': '/v2/tests/8' }]))
     );
-    await SomeSdkNoPrefix.getRepository('test').findAll({}, { basePath: '/foo' });
+    await SomeSdkNoPrefix.getRepository('test').findAll(
+      {},
+      { basePath: '/foo' }
+    );
   });
 
   test('handle Authorization header', async () => {
@@ -271,24 +278,33 @@ describe('Test Client', () => {
     );
     BasicAuthSdk.tokenStorage.generateToken();
 
-    fetchMock((input, options) => {
-      expect(options.headers.Authorization).toContain('Bearer ');
-      return true;
-    }, new Response(JSON.stringify({ '@id': '/v2/test/8' })));
+    fetchMock(
+      (input, options) => {
+        expect(options.headers.Authorization).toContain('Bearer ');
+        return true;
+      },
+      new Response(JSON.stringify({ '@id': '/v2/test/8' }))
+    );
     await SomeSdk.getRepository('test').find(8);
 
-    fetchMock((input, options) => {
-      expect(options.headers.Authorization).toContain('Basic ');
-      return true;
-    }, new Response(JSON.stringify({ '@id': '/v2/test/8' })));
+    fetchMock(
+      (input, options) => {
+        expect(options.headers.Authorization).toContain('Basic ');
+        return true;
+      },
+      new Response(JSON.stringify({ '@id': '/v2/test/8' }))
+    );
     await BasicAuthSdk.getRepository('test').find(8);
   });
 
   test('Sdk with no tokenStorage should not add Authorization header', async () => {
-    fetchMock((input, options) => {
-      expect(options.headers.Authorization).toBe(undefined);
-      return true;
-    }, new Response(JSON.stringify({ '@id': '/v2/test/8' })));
+    fetchMock(
+      (input, options) => {
+        expect(options.headers.Authorization).toBe(undefined);
+        return true;
+      },
+      new Response(JSON.stringify({ '@id': '/v2/test/8' }))
+    );
 
     const NoAuthSdk = new RestClientSdk(
       null,
@@ -383,8 +399,16 @@ describe('Fix bugs', () => {
 
   test('generate good url when sdk mapping idPrefix contains long path', () => {
     const longPathMapping = new Mapping('/api/v2');
-    longPathMapping.setMapping([testMetadata, defParamMetadata, noAtIdMetadata]);
-    mappingNoPrefix.setMapping([testMetadata, defParamMetadata, noAtIdMetadata]);
+    longPathMapping.setMapping([
+      testMetadata,
+      defParamMetadata,
+      noAtIdMetadata,
+    ]);
+    mappingNoPrefix.setMapping([
+      testMetadata,
+      defParamMetadata,
+      noAtIdMetadata,
+    ]);
 
     const SomeInnerSdk = new RestClientSdk(
       tokenStorageMock,
@@ -399,10 +423,13 @@ describe('Fix bugs', () => {
   });
 
   test('allow base header override', async () => {
-    fetchMock((input, options) => {
-      expect(options.headers['Content-Type']).toEqual('multipart/form-data');
-      return true;
-    }, new Response(JSON.stringify({ '@id': '/v2/test/8', foo: 'bar' })));
+    fetchMock(
+      (input, options) => {
+        expect(options.headers['Content-Type']).toEqual('multipart/form-data');
+        return true;
+      },
+      new Response(JSON.stringify({ '@id': '/v2/test/8', foo: 'bar' }))
+    );
 
     await SomeSdk.getRepository('test').authorizedFetch('foo', {
       headers: { 'Content-Type': 'multipart/form-data' },
@@ -410,10 +437,13 @@ describe('Fix bugs', () => {
   });
 
   test('does not set a JSON Content-Type on a FormData body', async () => {
-    fetchMock((input, options) => {
-      expect(Object.keys(options.headers)).not.toContain('Content-Type');
-      return true;
-    }, new Response(JSON.stringify({ '@id': '/v2/test/8', foo: 'bar' })));
+    fetchMock(
+      (input, options) => {
+        expect(Object.keys(options.headers)).not.toContain('Content-Type');
+        return true;
+      },
+      new Response(JSON.stringify({ '@id': '/v2/test/8', foo: 'bar' }))
+    );
 
     await SomeSdk.getRepository('test').authorizedFetch('foo', {
       method: 'POST',
@@ -422,15 +452,18 @@ describe('Fix bugs', () => {
   });
 
   test('allow removing base header', async () => {
-    fetchMock((input, options) => {
-      expect(Object.keys(options.headers)).toEqual([
-        'Authorization',
-        'bar',
-        'baz',
-        'bad',
-      ]);
-      return true;
-    }, new Response(JSON.stringify({ '@id': '/v2/test/8', foo: 'bar' })));
+    fetchMock(
+      (input, options) => {
+        expect(Object.keys(options.headers)).toEqual([
+          'Authorization',
+          'bar',
+          'baz',
+          'bad',
+        ]);
+        return true;
+      },
+      new Response(JSON.stringify({ '@id': '/v2/test/8', foo: 'bar' }))
+    );
 
     await SomeSdk.getRepository('test').authorizedFetch('foo', {
       headers: {
@@ -444,10 +477,13 @@ describe('Fix bugs', () => {
   });
 
   test('allow passing request params in find', async () => {
-    fetchMock((input, options) => {
-      expect(options.headers.foo).toEqual('bar');
-      return true;
-    }, new Response(JSON.stringify({ '@id': '/v2/test/8', foo: 'bar' })));
+    fetchMock(
+      (input, options) => {
+        expect(options.headers.foo).toEqual('bar');
+        return true;
+      },
+      new Response(JSON.stringify({ '@id': '/v2/test/8', foo: 'bar' }))
+    );
 
     await SomeSdk.getRepository('test').find(
       '/v2/test/8',
@@ -458,10 +494,13 @@ describe('Fix bugs', () => {
   });
 
   test('allow passing request params in findBy', async () => {
-    fetchMock((input, options) => {
-      expect(options.headers.foo).toEqual('bar');
-      return true;
-    }, new Response(JSON.stringify([{ '@id': '/v2/test/8', foo: 'bar' }])));
+    fetchMock(
+      (input, options) => {
+        expect(options.headers.foo).toEqual('bar');
+        return true;
+      },
+      new Response(JSON.stringify([{ '@id': '/v2/test/8', foo: 'bar' }]))
+    );
 
     await SomeSdk.getRepository('test').findBy(
       { id: '/v2/test/8' },
@@ -471,10 +510,13 @@ describe('Fix bugs', () => {
   });
 
   test('allow passing request params in findAll', async () => {
-    fetchMock((input, options) => {
-      expect(options.headers.foo).toEqual('bar');
-      return true;
-    }, new Response(JSON.stringify([{ '@id': '/v2/test/8', foo: 'bar' }])));
+    fetchMock(
+      (input, options) => {
+        expect(options.headers.foo).toEqual('bar');
+        return true;
+      },
+      new Response(JSON.stringify([{ '@id': '/v2/test/8', foo: 'bar' }]))
+    );
 
     await SomeSdk.getRepository('test').findAll(
       { id: '/v2/test/8' },
@@ -488,10 +530,13 @@ describe('Fix bugs', () => {
       '@id': '/v2/tests/1',
     };
 
-    fetchMock((input, options) => {
-      expect(options.headers.foo).toEqual('bar');
-      return true;
-    }, new Response(JSON.stringify({})));
+    fetchMock(
+      (input, options) => {
+        expect(options.headers.foo).toEqual('bar');
+        return true;
+      },
+      new Response(JSON.stringify({}))
+    );
 
     await SomeSdk.getRepository('test').create(
       testEntity,
@@ -506,10 +551,13 @@ describe('Fix bugs', () => {
       '@id': '/v2/tests/1',
     };
 
-    fetchMock((input, options) => {
-      expect(options.headers.foo).toEqual('bar');
-      return true;
-    }, new Response(JSON.stringify({})));
+    fetchMock(
+      (input, options) => {
+        expect(options.headers.foo).toEqual('bar');
+        return true;
+      },
+      new Response(JSON.stringify({}))
+    );
 
     await SomeSdk.getRepository('test').update(
       testEntity,
@@ -523,11 +571,14 @@ describe('Fix bugs', () => {
       '@id': '/v2/tests/1',
     };
 
-    fetchMock((input, options) => {
-      expect(options.headers.foo).toEqual('bar');
-      expect(options.method).toEqual('PATCH');
-      return true;
-    }, new Response(JSON.stringify({})));
+    fetchMock(
+      (input, options) => {
+        expect(options.headers.foo).toEqual('bar');
+        expect(options.method).toEqual('PATCH');
+        return true;
+      },
+      new Response(JSON.stringify({}))
+    );
 
     await SomeSdk.getRepository('test').patch(
       testEntity,
@@ -537,10 +588,13 @@ describe('Fix bugs', () => {
   });
 
   test('allow passing request params in delete', async () => {
-    fetchMock((input, options) => {
-      expect(options.headers.foo).toEqual('bar');
-      return true;
-    }, new Response(JSON.stringify({})));
+    fetchMock(
+      (input, options) => {
+        expect(options.headers.foo).toEqual('bar');
+        return true;
+      },
+      new Response(JSON.stringify({}))
+    );
     const testEntity = {
       '@id': '/v2/tests/1',
     };
@@ -570,10 +624,13 @@ describe('Fix bugs', () => {
   });
 
   test('allow overriding request params', async () => {
-    fetchMock((input, options) => {
-      expect(options.method).toEqual('POST');
-      return true;
-    }, new Response(JSON.stringify({ '@id': '/v2/test/8', foo: 'bar' })));
+    fetchMock(
+      (input, options) => {
+        expect(options.method).toEqual('POST');
+        return true;
+      },
+      new Response(JSON.stringify({ '@id': '/v2/test/8', foo: 'bar' }))
+    );
 
     await SomeSdk.getRepository('test').find(
       '/v2/test/8',
@@ -615,27 +672,41 @@ describe('Fix bugs', () => {
     );
     // the first request to the entity is done with the (still valid) access
     // token, and gets rejected
-    fetchMock((input, options) => {
-      if (
-        !getInputUrl(input).match(/\/1$/) ||
-        options.headers.Authorization === 'Bearer a_refreshed_token'
-      ) {
-        return false;
-      }
-      expect(options.headers.Authorization).toEqual('Bearer an_access_token');
-      return true;
-    }, new Response(JSON.stringify({ error: 'access_denied', error_description: 'The access token provided has expired.' }), { status: 401 }));
+    fetchMock(
+      (input, options) => {
+        if (
+          !getInputUrl(input).match(/\/1$/) ||
+          options.headers.Authorization === 'Bearer a_refreshed_token'
+        ) {
+          return false;
+        }
+        expect(options.headers.Authorization).toEqual('Bearer an_access_token');
+        return true;
+      },
+      new Response(
+        JSON.stringify({
+          error: 'access_denied',
+          error_description: 'The access token provided has expired.',
+        }),
+        { status: 401 }
+      )
+    );
     // the request is retried with the refreshed token
-    fetchMock((input, options) => {
-      if (
-        !getInputUrl(input).match(/\/1$/) ||
-        options.headers.Authorization !== 'Bearer a_refreshed_token'
-      ) {
-        return false;
-      }
-      expect(options.headers.Authorization).toEqual('Bearer a_refreshed_token');
-      return true;
-    }, new Response(JSON.stringify({ foofoo: 'barbarbar' }), { status: 200 }));
+    fetchMock(
+      (input, options) => {
+        if (
+          !getInputUrl(input).match(/\/1$/) ||
+          options.headers.Authorization !== 'Bearer a_refreshed_token'
+        ) {
+          return false;
+        }
+        expect(options.headers.Authorization).toEqual(
+          'Bearer a_refreshed_token'
+        );
+        return true;
+      },
+      new Response(JSON.stringify({ foofoo: 'barbarbar' }), { status: 200 })
+    );
 
     const tokenGenerator = new PasswordGenerator({
       path: 'oauth.me',
@@ -694,26 +765,34 @@ describe('Fix bugs', () => {
         })
       )
     );
-    fetchMock((input, options) => {
-      if (
-        !getInputUrl(input).match(/\/1$/) ||
-        options.headers.Authorization === 'Bearer a_refreshed_token'
-      ) {
-        return false;
-      }
-      expect(options.headers.Authorization).toEqual('Bearer an_access_token');
-      return true;
-    }, new Response(null, { status: 401, headers: oauthHeaders }));
-    fetchMock((input, options) => {
-      if (
-        !getInputUrl(input).match(/\/1$/) ||
-        options.headers.Authorization !== 'Bearer a_refreshed_token'
-      ) {
-        return false;
-      }
-      expect(options.headers.Authorization).toEqual('Bearer a_refreshed_token');
-      return true;
-    }, new Response(JSON.stringify({ foofoo: 'barbarbar' }), { status: 200 }));
+    fetchMock(
+      (input, options) => {
+        if (
+          !getInputUrl(input).match(/\/1$/) ||
+          options.headers.Authorization === 'Bearer a_refreshed_token'
+        ) {
+          return false;
+        }
+        expect(options.headers.Authorization).toEqual('Bearer an_access_token');
+        return true;
+      },
+      new Response(null, { status: 401, headers: oauthHeaders })
+    );
+    fetchMock(
+      (input, options) => {
+        if (
+          !getInputUrl(input).match(/\/1$/) ||
+          options.headers.Authorization !== 'Bearer a_refreshed_token'
+        ) {
+          return false;
+        }
+        expect(options.headers.Authorization).toEqual(
+          'Bearer a_refreshed_token'
+        );
+        return true;
+      },
+      new Response(JSON.stringify({ foofoo: 'barbarbar' }), { status: 200 })
+    );
 
     const tokenGenerator = new PasswordGenerator({
       path: 'oauth.me',
@@ -767,16 +846,21 @@ describe('Fix bugs', () => {
         })
       )
     );
-    fetchMock((input, options) => {
-      if (
-        !getInputUrl(input).match(/\/1$/) ||
-        options.headers.Authorization !== 'Bearer a_refreshed_token'
-      ) {
-        return false;
-      }
-      expect(options.headers.Authorization).toEqual('Bearer a_refreshed_token');
-      return true;
-    }, new Response(JSON.stringify({ foofoo: 'barbarbar' }), { status: 200 }));
+    fetchMock(
+      (input, options) => {
+        if (
+          !getInputUrl(input).match(/\/1$/) ||
+          options.headers.Authorization !== 'Bearer a_refreshed_token'
+        ) {
+          return false;
+        }
+        expect(options.headers.Authorization).toEqual(
+          'Bearer a_refreshed_token'
+        );
+        return true;
+      },
+      new Response(JSON.stringify({ foofoo: 'barbarbar' }), { status: 200 })
+    );
 
     const tokenGenerator = new PasswordGenerator({
       path: 'oauth.me',
@@ -834,7 +918,13 @@ describe('Fix bugs', () => {
     );
     fetchMock(
       (input) => Boolean(getInputUrl(input).match(/test\/1$/)),
-      new Response(JSON.stringify({ error: 'access_denied', error_description: 'The access token provided has expired.' }), { status: 401 })
+      new Response(
+        JSON.stringify({
+          error: 'access_denied',
+          error_description: 'The access token provided has expired.',
+        }),
+        { status: 401 }
+      )
     );
 
     const tokenGenerator = new PasswordGenerator({
@@ -894,20 +984,23 @@ describe('Test unit of work', () => {
       ],
     };
 
-    fetchMock((input, options) => {
-      expect(options.body).toEqual(
-        JSON.stringify({
-          '@id': '/v2/carts/1',
-          cartItemList: [
-            {
-              '@id': null,
-              quantity: 1,
-            },
-          ],
-        })
-      );
-      return true;
-    }, new Response(JSON.stringify({})));
+    fetchMock(
+      (input, options) => {
+        expect(options.body).toEqual(
+          JSON.stringify({
+            '@id': '/v2/carts/1',
+            cartItemList: [
+              {
+                '@id': null,
+                quantity: 1,
+              },
+            ],
+          })
+        );
+        return true;
+      },
+      new Response(JSON.stringify({}))
+    );
 
     await unitOfWorkSdk.getRepository('carts').create(cart);
   });
@@ -1052,17 +1145,22 @@ describe('Test unit of work', () => {
     );
     await repo.find('/v12/carts/1');
 
-    fetchMock((input, options) => {
-      if (options.method !== 'PUT') {
-        return false;
-      }
-      expect(options.body).toEqual(JSON.stringify({ status: null }));
-      return true;
-    }, new Response(JSON.stringify({
-      '@id': '/v12/carts/1',
-      status: null,
-      cartItemList: [{ '@id': null, quantity: 1, cart: null }],
-    })));
+    fetchMock(
+      (input, options) => {
+        if (options.method !== 'PUT') {
+          return false;
+        }
+        expect(options.body).toEqual(JSON.stringify({ status: null }));
+        return true;
+      },
+      new Response(
+        JSON.stringify({
+          '@id': '/v12/carts/1',
+          status: null,
+          cartItemList: [{ '@id': null, quantity: 1, cart: null }],
+        })
+      )
+    );
 
     await repo.update({ '@id': '/v12/carts/1', status: null });
   });
@@ -1129,17 +1227,22 @@ describe('Test unit of work', () => {
 
     cart.status = 'bar';
 
-    fetchMock((input, options) => {
-      if (options.method !== 'PUT') {
-        return false;
-      }
-      expect(options.body).toEqual(JSON.stringify({ status: 'bar' }));
-      return true;
-    }, new Response(JSON.stringify({
-      '@id': '/v12/carts/1',
-      status: null,
-      cartItemList: [{ '@id': null, quantity: 1, cart: null }],
-    })));
+    fetchMock(
+      (input, options) => {
+        if (options.method !== 'PUT') {
+          return false;
+        }
+        expect(options.body).toEqual(JSON.stringify({ status: 'bar' }));
+        return true;
+      },
+      new Response(
+        JSON.stringify({
+          '@id': '/v12/carts/1',
+          status: null,
+          cartItemList: [{ '@id': null, quantity: 1, cart: null }],
+        })
+      )
+    );
 
     await repo.update(cart);
   });
@@ -1226,18 +1329,23 @@ describe('Test unit of work', () => {
 
     cart.status = 'bar';
 
-    fetchMock((input, options) => {
-      if (options.method !== 'PUT') {
-        return false;
-      }
-      expect(options.body).toEqual(JSON.stringify({ status: 'bar' }));
-      return true;
-    }, new Response(JSON.stringify({
-      '@id': '/v12/carts/1',
-      status: null,
-      phone_number: '01234',
-      cartItemList: [{ '@id': null, quantity: 1, cart: null }],
-    })));
+    fetchMock(
+      (input, options) => {
+        if (options.method !== 'PUT') {
+          return false;
+        }
+        expect(options.body).toEqual(JSON.stringify({ status: 'bar' }));
+        return true;
+      },
+      new Response(
+        JSON.stringify({
+          '@id': '/v12/carts/1',
+          status: null,
+          phone_number: '01234',
+          cartItemList: [{ '@id': null, quantity: 1, cart: null }],
+        })
+      )
+    );
 
     await repo.update(cart);
   });
@@ -1287,13 +1395,21 @@ describe('Test unit of work', () => {
   });
 
   test('posting a many-to-one with only the id', async () => {
-    fetchMock((input, options) => {
-      if (options.method !== 'POST') {
-        return false;
-      }
-      expect(options.body).toEqual(JSON.stringify({ order: '/v12/orders/1' }));
-      return true;
-    }, new Response(JSON.stringify({ '@id': '/v1/carts/3', order: '/v12/orders/1' }), { status: 201 }));
+    fetchMock(
+      (input, options) => {
+        if (options.method !== 'POST') {
+          return false;
+        }
+        expect(options.body).toEqual(
+          JSON.stringify({ order: '/v12/orders/1' })
+        );
+        return true;
+      },
+      new Response(
+        JSON.stringify({ '@id': '/v1/carts/3', order: '/v12/orders/1' }),
+        { status: 201 }
+      )
+    );
     const cartToPost = {
       order: '/v12/orders/1',
     };
@@ -1305,15 +1421,23 @@ describe('Test unit of work', () => {
   });
 
   test('posting a many-to-one with an object', async () => {
-    fetchMock((input, options) => {
-      if (options.method !== 'POST') {
-        return false;
-      }
-      expect(options.body).toEqual(
-        JSON.stringify({ order: { '@id': '/v12/orders/1', status: 'waiting' } })
-      );
-      return true;
-    }, new Response(JSON.stringify({ '@id': '/v1/carts/3', order: '/v12/orders/1' }), { status: 201 }));
+    fetchMock(
+      (input, options) => {
+        if (options.method !== 'POST') {
+          return false;
+        }
+        expect(options.body).toEqual(
+          JSON.stringify({
+            order: { '@id': '/v12/orders/1', status: 'waiting' },
+          })
+        );
+        return true;
+      },
+      new Response(
+        JSON.stringify({ '@id': '/v1/carts/3', order: '/v12/orders/1' }),
+        { status: 201 }
+      )
+    );
     const cartToPost = {
       order: {
         '@id': '/v12/orders/1',
@@ -1380,9 +1504,12 @@ describe('Test unit of work', () => {
           'POST',
           JSON.stringify({ '@id': '/v12/carts/1', status: 'payed' })
         ),
-        new Response(JSON.stringify({ '@id': '/v12/carts/1', status: 'payed' }), {
-          status: 201,
-        })
+        new Response(
+          JSON.stringify({ '@id': '/v12/carts/1', status: 'payed' }),
+          {
+            status: 201,
+          }
+        )
       );
 
       const cartToPost = new TestEntity({
@@ -1403,9 +1530,12 @@ describe('Test unit of work', () => {
 
       fetchMock(
         assertBody('PUT', JSON.stringify({ status: 'refunded' })),
-        new Response(JSON.stringify({ '@id': '/v12/carts/1', status: 'payed' }), {
-          status: 200,
-        })
+        new Response(
+          JSON.stringify({ '@id': '/v12/carts/1', status: 'payed' }),
+          {
+            status: 200,
+          }
+        )
       );
       await unitOfWorkSdk.getRepository('carts').update(cartToPut);
     });
@@ -1428,22 +1558,30 @@ describe('Test unit of work', () => {
       cart.status = 'refunded';
       cart.data = null;
 
-      fetchMock((input, options) => {
-        if (options.method !== 'PUT') {
-          return false;
-        }
-        expect(options.body).toEqual(
+      fetchMock(
+        (input, options) => {
+          if (options.method !== 'PUT') {
+            return false;
+          }
+          expect(options.body).toEqual(
+            JSON.stringify({
+              status: 'refunded',
+              data: null,
+            })
+          );
+          return true;
+        },
+        new Response(
           JSON.stringify({
-            status: 'refunded',
-            data: null,
-          })
-        );
-        return true;
-      }, new Response(JSON.stringify({
-        '@id': '/v12/carts/1',
-        status: 'foo',
-        cartItemList: [{ '@id': '/v12/carts/1', status: 'refunded', data: null }],
-      }), { status: 200 }));
+            '@id': '/v12/carts/1',
+            status: 'foo',
+            cartItemList: [
+              { '@id': '/v12/carts/1', status: 'refunded', data: null },
+            ],
+          }),
+          { status: 200 }
+        )
+      );
 
       await unitOfWorkSdk.getRepository('carts').update(cart);
     });
@@ -1468,20 +1606,26 @@ describe('Test unit of work', () => {
 
       cart.order = null;
 
-      fetchMock((input, options) => {
-        if (options.method !== 'PUT') {
-          return false;
-        }
-        expect(options.body).toEqual(
+      fetchMock(
+        (input, options) => {
+          if (options.method !== 'PUT') {
+            return false;
+          }
+          expect(options.body).toEqual(
+            JSON.stringify({
+              order: null,
+            })
+          );
+          return true;
+        },
+        new Response(
           JSON.stringify({
-            order: null,
-          })
-        );
-        return true;
-      }, new Response(JSON.stringify({
-        '@id': '/v12/carts/1',
-        order: { '@id': '/v12/orders/1' },
-      }), { status: 200 }));
+            '@id': '/v12/carts/1',
+            order: { '@id': '/v12/orders/1' },
+          }),
+          { status: 200 }
+        )
+      );
 
       await unitOfWorkSdk.getRepository('carts').update(cart);
     });
@@ -1507,23 +1651,29 @@ describe('Test unit of work', () => {
 
       cart.cartItemList = ['/v1/cart_items/2'];
 
-      fetchMock((input, options) => {
-        if (options.method !== 'PUT') {
-          return false;
-        }
-        expect(options.body).toEqual(
+      fetchMock(
+        (input, options) => {
+          if (options.method !== 'PUT') {
+            return false;
+          }
+          expect(options.body).toEqual(
+            JSON.stringify({
+              cartItemList: ['/v1/cart_items/2'],
+            })
+          );
+          return true;
+        },
+        new Response(
           JSON.stringify({
-            cartItemList: ['/v1/cart_items/2'],
-          })
-        );
-        return true;
-      }, new Response(JSON.stringify({
-        '@id': '/v12/carts/1',
-        cartItemList: [
-          { '@id': '/v12/cart_items/1' },
-          { '@id': '/v12/cart_items/2' },
-        ],
-      }), { status: 200 }));
+            '@id': '/v12/carts/1',
+            cartItemList: [
+              { '@id': '/v12/cart_items/1' },
+              { '@id': '/v12/cart_items/2' },
+            ],
+          }),
+          { status: 200 }
+        )
+      );
 
       await unitOfWorkSdk.getRepository('carts').update(cart);
     });
