@@ -970,10 +970,14 @@ describe('Fix bugs', () => {
       password: 'bar',
     });
 
+    let result = null;
     const error = await SomeInnerSdk.getRepository('test')
       .find(1)
       .then(
-        () => null,
+        (entity) => {
+          result = entity;
+          return null;
+        },
         (e) => e
       );
 
@@ -984,8 +988,10 @@ describe('Fix bugs', () => {
 
     return {
       error,
+      result,
       onRefreshTokenFailure,
       hasAccessToken: await SomeInnerSdk.tokenStorage.hasAccessToken(),
+      accessToken: await SomeInnerSdk.tokenStorage.getAccessToken(),
     };
   };
 
@@ -1066,28 +1072,67 @@ describe('Fix bugs', () => {
     expect(onRefreshTokenFailure).not.toHaveBeenCalled();
   });
 
-  test('a refresh token refused while refetching calls `onRefreshTokenFailure` once', async () => {
+  test('a refetch still answered 401 after a refresh does not refresh again', async () => {
+    const { error, onRefreshTokenFailure, accessToken } = await findWithRefresh(
+      {
+        refresh_token: refreshedToken('a_refreshed_token', 're_refresh_token'),
+        re_refresh_token: refreshedToken(
+          'another_refreshed_token',
+          'another_refresh_token'
+        ),
+      },
+      {
+        an_access_token: accessDenied(),
+        a_refreshed_token: accessDenied(),
+        another_refreshed_token: accessDenied(),
+      }
+    );
+
+    expect(error).toBeInstanceOf(errors.UnauthorizedError);
+    // a second refresh would have stored `another_refreshed_token`
+    expect(accessToken).toBe('a_refreshed_token');
+    expect(onRefreshTokenFailure).not.toHaveBeenCalled();
+  });
+
+  test('a 401 with a `WWW-Authenticate` header without error reads the error from the JSON body, then refreshes and refetches', async () => {
+    const { error, result } = await findWithRefresh(
+      {
+        refresh_token: refreshedToken('a_refreshed_token', 're_refresh_token'),
+      },
+      {
+        an_access_token: new Response(
+          JSON.stringify({
+            error: 'access_denied',
+            error_description: 'The access token provided has expired.',
+          }),
+          { status: 401, headers: { 'www-authenticate': 'Bearer' } }
+        ),
+        a_refreshed_token: new Response(
+          JSON.stringify({ '@id': '/v2/test/1' })
+        ),
+      }
+    );
+
+    expect(error).toBeNull();
+    expect(result).toEqual({ '@id': '/v2/test/1' });
+  });
+
+  test('a 401 with a `WWW-Authenticate` header without error and a non-JSON body throws an `UnauthorizedError` without refreshing', async () => {
     const { error, onRefreshTokenFailure, hasAccessToken } =
       await findWithRefresh(
+        {},
         {
-          refresh_token: refreshedToken(
-            'a_refreshed_token',
-            're_refresh_token'
-          ),
-          re_refresh_token: new Response(
-            JSON.stringify({ error: 'invalid_grant' }),
-            { status: 400 }
-          ),
-        },
-        {
-          an_access_token: accessDenied(),
-          a_refreshed_token: accessDenied(),
+          an_access_token: new Response('Unauthorized', {
+            status: 401,
+            headers: { 'www-authenticate': 'Bearer' },
+          }),
         }
       );
 
-    expect(error).toBeInstanceOf(errors.InvalidGrantError);
-    expect(hasAccessToken).toBe(false);
-    expect(onRefreshTokenFailure).toHaveBeenCalledTimes(1);
+    // no refresh is mocked: a refresh would fail with an unmatched fetch error
+    expect(error).toBeInstanceOf(errors.UnauthorizedError);
+    expect(hasAccessToken).toBe(true);
+    expect(onRefreshTokenFailure).not.toHaveBeenCalled();
   });
 });
 

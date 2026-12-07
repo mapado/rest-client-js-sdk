@@ -4,6 +4,8 @@
 
 - A failed token refresh only removes the stored token and calls `onRefreshTokenFailure` when the authorization server rejects the refresh token (`InvalidGrantError` or `InvalidScopeError`): a transient failure, such as a 5xx or a non-JSON body, now rejects the request but keeps the token
 - `onRefreshTokenFailure` is called once when the refresh token is rejected while retrying a request after a refresh, and an error of that retried request reaches the caller without going through the refresh failure handling
+- On a 401 whose `WWW-Authenticate` header carries no `error` parameter (`WWW-Authenticate: Bearer`), the error is read from the JSON body, as without the header: `access_denied` or `invalid_scope` refreshes the token and retries the request
+- A request refreshes the token once at most: a retried request that gets a 401 again throws an `UnauthorizedError` instead of refreshing again
 
 ## 7.8.0
 

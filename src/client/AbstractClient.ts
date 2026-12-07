@@ -399,9 +399,15 @@ class AbstractClient<D extends MetadataDefinition> {
     return url;
   }
 
+  /**
+   * @param canRefresh false for the refetch that follows a refresh:
+   *   a request refreshes the token once at most, so a resource server that keeps
+   *   answering 401 does not trigger refreshes forever
+   */
   private _fetchWithToken(
     input: string,
-    requestParams = {}
+    requestParams = {},
+    canRefresh = true
   ): Promise<Response> {
     if (!input) {
       throw new Error('input is empty');
@@ -412,6 +418,7 @@ class AbstractClient<D extends MetadataDefinition> {
         .getCurrentTokenExpiresIn()
         .then((accessTokenExpiresIn) => {
           if (
+            canRefresh &&
             accessTokenExpiresIn !== null &&
             accessTokenExpiresIn <= EXPIRE_LIMIT_SECONDS
           ) {
@@ -427,10 +434,12 @@ class AbstractClient<D extends MetadataDefinition> {
 
           return this.#tokenStorage.getAccessToken();
         })
-        .then((token) => this._doFetch(token, input, requestParams));
+        .then((token) =>
+          this._doFetch(token, input, requestParams, canRefresh)
+        );
     }
 
-    return this._doFetch(null, input, requestParams);
+    return this._doFetch(null, input, requestParams, canRefresh);
   }
 
   private _refreshTokenAndRefetch(
@@ -453,20 +462,25 @@ class AbstractClient<D extends MetadataDefinition> {
           headers: removeAuthorization(headers),
         };
 
-        return this._fetchWithToken(input, updatedRequestParams);
+        return this._fetchWithToken(input, updatedRequestParams, false);
       });
   }
 
   private _manageUnauthorized(
     response: Response,
     input: string,
-    requestParams = {}
+    requestParams: RequestInit,
+    canRefresh: boolean
   ): Promise<Response> {
     const error = getHttpErrorFromResponse(response);
 
+    if (!canRefresh) {
+      throw error;
+    }
+
     // https://tools.ietf.org/html/rfc2617#section-1.2
     const authorizationHeader = response.headers.get('www-authenticate');
-    if (authorizationHeader) {
+    if (authorizationHeader && /\berror=/.test(authorizationHeader)) {
       const invalidGrant =
         authorizationHeader.indexOf('error="invalid_grant"') > -1;
 
@@ -476,7 +490,7 @@ class AbstractClient<D extends MetadataDefinition> {
 
       throw error;
     } else {
-      // if www-authenticate header is missing, try and read json response
+      // without an error in the www-authenticate header, read the error from the JSON body
       return response
         .json()
         .then((body) => {
@@ -500,7 +514,8 @@ class AbstractClient<D extends MetadataDefinition> {
   private _doFetch(
     accessToken: null | string,
     input: string,
-    requestParams: RequestInit
+    requestParams: RequestInit,
+    canRefresh: boolean
   ): Promise<Response> {
     let params = requestParams;
     let baseHeaders: HeadersInit = {};
@@ -553,7 +568,7 @@ class AbstractClient<D extends MetadataDefinition> {
       }
 
       if (response.status === 401) {
-        return this._manageUnauthorized(response, input, params);
+        return this._manageUnauthorized(response, input, params, canRefresh);
       }
 
       const httpError = getHttpErrorFromResponse(response);
