@@ -482,11 +482,16 @@ class AbstractClient<D extends MetadataDefinition> {
       throw error;
     }
 
+    // https://datatracker.ietf.org/doc/html/rfc6750#section-3.1
     const headerError = getWwwAuthenticateError(
       response.headers.get('www-authenticate')
     );
     if (headerError !== null) {
-      if (headerError === 'invalid_grant' && this.#tokenStorage) {
+      // `invalid_grant` is not a bearer error code, but some servers return it
+      const mustRefresh =
+        headerError === 'invalid_token' || headerError === 'invalid_grant';
+
+      if (mustRefresh && this.#tokenStorage) {
         return this._refreshTokenAndRefetch(input, requestParams);
       }
 
