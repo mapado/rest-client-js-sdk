@@ -14,7 +14,11 @@ import { Token } from '../TokenGenerator/types';
 import TokenStorageInterface from '../TokenStorageInterface';
 import type SerializerInterface from '../serializer/SerializerInterface';
 import { generateRepository } from '../utils/repositoryGenerator';
-import { removeAuthorization, removeUndefinedHeaders } from './headerUtils';
+import {
+  getWwwAuthenticateError,
+  removeAuthorization,
+  removeUndefinedHeaders,
+} from './headerUtils';
 
 const EXPIRE_LIMIT_SECONDS = 300; // = 5 minutes
 
@@ -478,13 +482,11 @@ class AbstractClient<D extends MetadataDefinition> {
       throw error;
     }
 
-    // https://tools.ietf.org/html/rfc2617#section-1.2
-    const authorizationHeader = response.headers.get('www-authenticate');
-    if (authorizationHeader && /\berror=/.test(authorizationHeader)) {
-      const invalidGrant =
-        authorizationHeader.indexOf('error="invalid_grant"') > -1;
-
-      if (invalidGrant && this.#tokenStorage) {
+    const headerError = getWwwAuthenticateError(
+      response.headers.get('www-authenticate')
+    );
+    if (headerError !== null) {
+      if (headerError === 'invalid_grant' && this.#tokenStorage) {
         return this._refreshTokenAndRefetch(input, requestParams);
       }
 

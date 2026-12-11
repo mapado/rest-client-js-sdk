@@ -1117,6 +1117,44 @@ describe('Fix bugs', () => {
     expect(result).toEqual({ '@id': '/v2/test/1' });
   });
 
+  test.each([
+    [
+      'an uppercase parameter name',
+      'Bearer ERROR="invalid_grant"',
+      'invalid_grant',
+    ],
+    ['an unquoted value', 'Bearer error=invalid_grant', 'invalid_grant'],
+    [
+      '`error=` inside a quoted value',
+      'Bearer realm="api error=x", error_description="error=x"',
+      'access_denied',
+    ],
+  ])(
+    'a 401 reads the `WWW-Authenticate` error parameter with %s, then refreshes and refetches',
+    async (_label, wwwAuthenticate, bodyError) => {
+      const { error, result } = await findWithRefresh(
+        {
+          refresh_token: refreshedToken(
+            'a_refreshed_token',
+            're_refresh_token'
+          ),
+        },
+        {
+          an_access_token: new Response(JSON.stringify({ error: bodyError }), {
+            status: 401,
+            headers: { 'www-authenticate': wwwAuthenticate },
+          }),
+          a_refreshed_token: new Response(
+            JSON.stringify({ '@id': '/v2/test/1' })
+          ),
+        }
+      );
+
+      expect(error).toBeNull();
+      expect(result).toEqual({ '@id': '/v2/test/1' });
+    }
+  );
+
   test('a 401 with a `WWW-Authenticate` header without error and a non-JSON body throws an `UnauthorizedError` without refreshing', async () => {
     const { error, onRefreshTokenFailure, hasAccessToken } =
       await findWithRefresh(
