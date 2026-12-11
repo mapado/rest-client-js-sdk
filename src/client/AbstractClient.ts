@@ -1,5 +1,10 @@
 import URI from 'urijs';
-import { OauthError, getHttpErrorFromResponse } from '../ErrorFactory';
+import {
+  InvalidGrantError,
+  InvalidScopeError,
+  OauthError,
+  getHttpErrorFromResponse,
+} from '../ErrorFactory';
 import type ClassMetadata from '../Mapping/ClassMetadata';
 
 import type RestClientSdk from '../RestClientSdk';
@@ -9,7 +14,11 @@ import { Token } from '../TokenGenerator/types';
 import TokenStorageInterface from '../TokenStorageInterface';
 import type SerializerInterface from '../serializer/SerializerInterface';
 import { generateRepository } from '../utils/repositoryGenerator';
-import { removeAuthorization, removeUndefinedHeaders } from './headerUtils';
+import {
+  getWwwAuthenticateError,
+  removeAuthorization,
+  removeUndefinedHeaders,
+} from './headerUtils';
 
 const EXPIRE_LIMIT_SECONDS = 300; // = 5 minutes
 
@@ -394,9 +403,15 @@ class AbstractClient<D extends MetadataDefinition> {
     return url;
   }
 
+  /**
+   * @param canRefresh false for the refetch that follows a refresh:
+   *   a request refreshes the token once at most, so a resource server that keeps
+   *   answering 401 does not trigger refreshes forever
+   */
   private _fetchWithToken(
     input: string,
-    requestParams = {}
+    requestParams = {},
+    canRefresh = true
   ): Promise<Response> {
     if (!input) {
       throw new Error('input is empty');
@@ -407,6 +422,7 @@ class AbstractClient<D extends MetadataDefinition> {
         .getCurrentTokenExpiresIn()
         .then((accessTokenExpiresIn) => {
           if (
+            canRefresh &&
             accessTokenExpiresIn !== null &&
             accessTokenExpiresIn <= EXPIRE_LIMIT_SECONDS
           ) {
@@ -422,10 +438,12 @@ class AbstractClient<D extends MetadataDefinition> {
 
           return this.#tokenStorage.getAccessToken();
         })
-        .then((token) => this._doFetch(token, input, requestParams));
+        .then((token) =>
+          this._doFetch(token, input, requestParams, canRefresh)
+        );
     }
 
-    return this._doFetch(null, input, requestParams);
+    return this._doFetch(null, input, requestParams, canRefresh);
   }
 
   private _refreshTokenAndRefetch(
@@ -434,6 +452,11 @@ class AbstractClient<D extends MetadataDefinition> {
   ): Promise<Response> {
     return this.#tokenStorage
       .refreshToken()
+      .catch((e) => {
+        this._handleRefreshTokenFailure(e);
+
+        throw e;
+      })
       .then(() => {
         // eslint-disable-next-line prefer-const
         let { headers, ...rest } = requestParams;
@@ -443,35 +466,33 @@ class AbstractClient<D extends MetadataDefinition> {
           headers: removeAuthorization(headers),
         };
 
-        return this._fetchWithToken(input, updatedRequestParams);
-      })
-      .catch((e) => {
-        this._handleRefreshTokenFailure(e);
-
-        throw e;
+        return this._fetchWithToken(input, updatedRequestParams, false);
       });
   }
 
   private _manageUnauthorized(
     response: Response,
     input: string,
-    requestParams = {}
+    requestParams: RequestInit,
+    canRefresh: boolean
   ): Promise<Response> {
     const error = getHttpErrorFromResponse(response);
 
-    // https://tools.ietf.org/html/rfc2617#section-1.2
-    const authorizationHeader = response.headers.get('www-authenticate');
-    if (authorizationHeader) {
-      const invalidGrant =
-        authorizationHeader.indexOf('error="invalid_grant"') > -1;
+    if (!canRefresh) {
+      throw error;
+    }
 
-      if (invalidGrant && this.#tokenStorage) {
+    const headerError = getWwwAuthenticateError(
+      response.headers.get('www-authenticate')
+    );
+    if (headerError !== null) {
+      if (headerError === 'invalid_grant' && this.#tokenStorage) {
         return this._refreshTokenAndRefetch(input, requestParams);
       }
 
       throw error;
     } else {
-      // if www-authenticate header is missing, try and read json response
+      // without an error in the www-authenticate header, read the error from the JSON body
       return response
         .json()
         .then((body) => {
@@ -495,7 +516,8 @@ class AbstractClient<D extends MetadataDefinition> {
   private _doFetch(
     accessToken: null | string,
     input: string,
-    requestParams: RequestInit
+    requestParams: RequestInit,
+    canRefresh: boolean
   ): Promise<Response> {
     let params = requestParams;
     let baseHeaders: HeadersInit = {};
@@ -548,7 +570,7 @@ class AbstractClient<D extends MetadataDefinition> {
       }
 
       if (response.status === 401) {
-        return this._manageUnauthorized(response, input, params);
+        return this._manageUnauthorized(response, input, params, canRefresh);
       }
 
       const httpError = getHttpErrorFromResponse(response);
@@ -573,7 +595,12 @@ class AbstractClient<D extends MetadataDefinition> {
   }
 
   private _handleRefreshTokenFailure(error: Error): void {
-    if (error instanceof OauthError) {
+    // only a refusal of the refresh token by the authorization server ends the session:
+    // a transient failure (5xx, non-JSON body) keeps the token for a later retry
+    if (
+      error instanceof InvalidGrantError ||
+      error instanceof InvalidScopeError
+    ) {
       this.#tokenStorage.logout().then(() => {
         if (this.sdk.config.onRefreshTokenFailure) {
           this.sdk.config.onRefreshTokenFailure(error);
