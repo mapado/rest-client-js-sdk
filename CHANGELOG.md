@@ -2,12 +2,21 @@
 
 ## Unreleased
 
-- A failed token refresh only removes the stored token and calls `onRefreshTokenFailure` when the authorization server rejects the refresh token (`InvalidGrantError` or `InvalidScopeError`): a transient failure, such as a 5xx or a non-JSON body, now rejects the request but keeps the token
-- `onRefreshTokenFailure` is called once when the refresh token is rejected while retrying a request after a refresh, and an error of that retried request reaches the caller without going through the refresh failure handling
-- On a 401 whose `WWW-Authenticate` header carries no `error` parameter (`WWW-Authenticate: Bearer`), the error is read from the JSON body, as without the header: `access_denied` or `invalid_scope` refreshes the token and retries the request
-- The `error` parameter of the `WWW-Authenticate` header is parsed as RFC 7235 defines it: its name is case-insensitive, its value may be quoted or not, and an `error=` inside another quoted value, like a `realm`, is ignored
-- A request refreshes the token once at most: a retried request that gets a 401 again throws an `UnauthorizedError` instead of refreshing again
-- A 401 whose `WWW-Authenticate` header carries `error="invalid_token"` (RFC 6750) refreshes the token and retries the request, like `error="invalid_grant"` already did: a compliant server no longer gets an `UnauthorizedError` straight away
+- A failed token refresh only removes the stored token and calls `onRefreshTokenFailure` when the refresh token is rejected (`InvalidGrantError` or `InvalidScopeError`): any other refresh error, such as a 5xx, a non-JSON body or an `invalid_client`, rejects the request but keeps the token. An app that relied on `onRefreshTokenFailure` for those errors logs out where it calls the SDK:
+
+  ```js
+  try {
+    await repository.find(1);
+  } catch (error) {
+    if (error instanceof OauthError) {
+      // the token is still stored, and `onRefreshTokenFailure` is not called
+      await tokenStorage.logout();
+    }
+  }
+  ```
+
+- A 401 with `WWW-Authenticate: Bearer error="invalid_token"` (RFC 6750), refreshes the token and retries the request, like `invalid_grant` already did; a `Bearer` header without `error` falls back to the JSON body, as without the header
+- A request refreshes the token once at most: a retried request that gets a 401 again throws an `UnauthorizedError`
 
 ## 7.8.0
 
