@@ -2,7 +2,7 @@
 
 ## Unreleased
 
-- A failed token refresh only removes the stored token and calls `onRefreshTokenFailure` when the refresh token is rejected (`InvalidGrantError` or `InvalidScopeError`): any other refresh error, such as a 5xx, a non-JSON body or an `invalid_client`, rejects the request but keeps the token. An app that relied on `onRefreshTokenFailure` for those errors logs out where it calls the SDK:
+- Behavior change: a failed token refresh only removes the stored token and calls `onRefreshTokenFailure` when the refresh token is rejected (`InvalidGrantError` or `InvalidScopeError`): any other refresh error, such as a 5xx, a non-JSON body or an `invalid_client`, rejects the request but keeps the token. An app that relied on `onRefreshTokenFailure` for those errors keeps the old behavior by logging out where it calls the SDK:
 
   ```js
   try {
