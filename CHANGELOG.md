@@ -7,6 +7,7 @@
 - On a 401 whose `WWW-Authenticate` header carries no `error` parameter (`WWW-Authenticate: Bearer`), the error is read from the JSON body, as without the header: `access_denied` or `invalid_scope` refreshes the token and retries the request
 - The `error` parameter of the `WWW-Authenticate` header is parsed as RFC 7235 defines it: its name is case-insensitive, its value may be quoted or not, and an `error=` inside another quoted value, like a `realm`, is ignored
 - A request refreshes the token once at most: a retried request that gets a 401 again throws an `UnauthorizedError` instead of refreshing again
+- A 401 whose `WWW-Authenticate` header carries `error="invalid_token"` (RFC 6750) refreshes the token and retries the request, like `error="invalid_grant"` already did: a compliant server no longer gets an `UnauthorizedError` straight away
 
 ## 7.8.0
 

@@ -1094,6 +1094,74 @@ describe('Fix bugs', () => {
     expect(onRefreshTokenFailure).not.toHaveBeenCalled();
   });
 
+  const invalidToken = () =>
+    new Response(null, {
+      status: 401,
+      headers: {
+        'www-authenticate':
+          'Bearer realm="api", error="invalid_token", error_description="The access token expired"',
+      },
+    });
+
+  test('a 401 with `error="invalid_token"` in the `WWW-Authenticate` header refreshes and refetches', async () => {
+    const { error, result } = await findWithRefresh(
+      {
+        refresh_token: refreshedToken('a_refreshed_token', 're_refresh_token'),
+      },
+      {
+        an_access_token: invalidToken(),
+        a_refreshed_token: new Response(
+          JSON.stringify({ '@id': '/v2/test/1' })
+        ),
+      }
+    );
+
+    expect(error).toBeNull();
+    expect(result).toEqual({ '@id': '/v2/test/1' });
+  });
+
+  test('a refetch still answered 401 `invalid_token` does not refresh again', async () => {
+    const { error, accessToken } = await findWithRefresh(
+      {
+        refresh_token: refreshedToken('a_refreshed_token', 're_refresh_token'),
+        re_refresh_token: refreshedToken(
+          'another_refreshed_token',
+          'another_refresh_token'
+        ),
+      },
+      {
+        an_access_token: invalidToken(),
+        a_refreshed_token: invalidToken(),
+        another_refreshed_token: invalidToken(),
+      }
+    );
+
+    expect(error).toBeInstanceOf(errors.UnauthorizedError);
+    expect(accessToken).toBe('a_refreshed_token');
+  });
+
+  test.each([
+    'Bearer error="insufficient_scope"',
+    'Bearer error="invalid_token_xyz"',
+  ])(
+    'a 401 with the `WWW-Authenticate` header `%s` throws an `UnauthorizedError` without refreshing',
+    async (header) => {
+      const { error, accessToken } = await findWithRefresh(
+        {},
+        {
+          an_access_token: new Response(null, {
+            status: 401,
+            headers: { 'www-authenticate': header },
+          }),
+        }
+      );
+
+      // no refresh is mocked: a refresh would fail with an unmatched fetch error
+      expect(error).toBeInstanceOf(errors.UnauthorizedError);
+      expect(accessToken).toBe('an_access_token');
+    }
+  );
+
   test('a 401 with a `WWW-Authenticate` header without error reads the error from the JSON body, then refreshes and refetches', async () => {
     const { error, result } = await findWithRefresh(
       {
