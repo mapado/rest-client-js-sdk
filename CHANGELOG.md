@@ -15,7 +15,7 @@
   }
   ```
 
-- A 401 with `WWW-Authenticate: Bearer error="invalid_token"` (RFC 6750), refreshes the token and retries the request, like `invalid_grant` already did; a `Bearer` header without `error` falls back to the JSON body, as without the header
+- A 401 with `WWW-Authenticate: Bearer error="invalid_token"` (RFC 6750) refreshes the token and retries the request, like `invalid_grant` already did; a `Bearer` header without `error` falls back to the JSON body, as without the header
 - A request refreshes the token once at most: a retried request that gets a 401 again throws an `UnauthorizedError`
 
 ## 7.8.0
