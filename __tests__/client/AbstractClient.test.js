@@ -1224,20 +1224,21 @@ describe('Fix bugs', () => {
   );
 
   test('a 401 with a `WWW-Authenticate` header without error and a non-JSON body throws an `UnauthorizedError` without refreshing', async () => {
-    const { error, onRefreshTokenFailure, hasAccessToken } =
-      await findWithRefresh(
-        {},
-        {
-          an_access_token: new Response('Unauthorized', {
-            status: 401,
-            headers: { 'www-authenticate': 'Bearer' },
-          }),
-        }
-      );
+    const { error, onRefreshTokenFailure, accessToken } = await findWithRefresh(
+      {
+        refresh_token: refreshedToken('a_refreshed_token', 're_refresh_token'),
+      },
+      {
+        an_access_token: new Response('Unauthorized', {
+          status: 401,
+          headers: { 'www-authenticate': 'Bearer' },
+        }),
+      }
+    );
 
-    // no refresh is mocked: a refresh would fail with an unmatched fetch error
     expect(error).toBeInstanceOf(errors.UnauthorizedError);
-    expect(hasAccessToken).toBe(true);
+    // a refresh would have stored `a_refreshed_token`
+    expect(accessToken).toBe('an_access_token');
     expect(onRefreshTokenFailure).not.toHaveBeenCalled();
   });
 });
