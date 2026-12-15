@@ -31,7 +31,9 @@ export function removeUndefinedHeaders(headers: HeadersInit): HeadersInit {
     return headers;
   }
 
-  const filterEntries = (entries: Array<[string, string]>): Array<[string, string]> =>
+  const filterEntries = (
+    entries: Array<[string, string]>
+  ): Array<[string, string]> =>
     entries.filter((header) => header[1] !== undefined);
 
   if (Array.isArray(headers)) {
@@ -51,4 +53,26 @@ export function convertToRecord(headers: HeadersInit): Record<string, string> {
   }
 
   return headers;
+}
+
+/**
+ * Value of the `error` parameter of a `WWW-Authenticate` header (RFC 6750, section 3), or null.
+ * The header is parsed rather than searched: parameter names are case-insensitive (RFC 7235),
+ * and a quoted value, like a `realm` or an `error_description`, may itself contain `error=`.
+ */
+export function getWwwAuthenticateError(header: null | string): null | string {
+  if (!header) {
+    return null;
+  }
+
+  const authParam = /([\w!#$%&'*+.^`|~-]+)\s*=\s*("(?:[^"\\]|\\.)*"|[^\s,]*)/g;
+  for (const [, name, value] of header.matchAll(authParam)) {
+    if (name.toLowerCase() === 'error') {
+      return value.startsWith('"')
+        ? value.slice(1, -1).replace(/\\(.)/g, '$1')
+        : value;
+    }
+  }
+
+  return null;
 }

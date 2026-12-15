@@ -2,6 +2,22 @@
 
 ## Unreleased
 
+- [Breaking] A failed token refresh only removes the stored token and calls `onRefreshTokenFailure` when the refresh token is rejected (`InvalidGrantError` or `InvalidScopeError`): any other refresh error, such as a 5xx, a non-JSON body or an `invalid_client`, rejects the request but keeps the token. An app that relied on `onRefreshTokenFailure` for those errors keeps the old behavior by logging out where it calls the SDK:
+
+  ```js
+  try {
+    await repository.find(1);
+  } catch (error) {
+    if (error instanceof OauthError) {
+      // the token is still stored, and `onRefreshTokenFailure` is not called
+      await tokenStorage.logout();
+    }
+  }
+  ```
+
+- A 401 with `WWW-Authenticate: Bearer error="invalid_token"` (RFC 6750) refreshes the token and retries the request, like `invalid_grant` already did; a `Bearer` header without `error` falls back to the JSON body, as without the header
+- A request refreshes the token once at most: a retried request that gets a 401 again throws an `UnauthorizedError`
+
 ## 7.8.0
 
 - Add `generatePkceCodes`, `generateCodeChallenge` and `generateOAuthState` to prepare the authorize redirect of an authorization code flow with PKCE

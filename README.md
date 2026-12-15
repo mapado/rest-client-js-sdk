@@ -168,7 +168,7 @@ const config = {
   useDefaultParameters: true,
   unitOfWorkEnabled: true, // if key is missing, UnitOfWork will be disabled by default
   onRefreshTokenFailure: () => {
-    // do something when the refresh token fails
+    // called when the authorization server rejects the refresh token (`InvalidGrantError` or `InvalidScopeError`), after the token is removed
   },
   fetch: myFetch, // optional, defaults to the global `fetch`
 }; // path and scheme are mandatory
