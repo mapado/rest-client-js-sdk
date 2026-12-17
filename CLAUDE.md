@@ -27,7 +27,7 @@ CI (`.github/workflows/node.js.yml`) runs `yarn lint` + `yarn test` on Node 18/2
 2. `bump2version patch|minor|major` commits `Bump version: …` and creates the annotated tag `vX.Y.Z` on that commit.
 3. Push the branch and open the PR, then merge it with a merge commit: a squash or a rebase rewrites the bump commit and leaves the tag outside `main`.
 4. Push the tag: `git push origin vX.Y.Z`.
-5. Publish a GitHub Release on the tag (`gh release create vX.Y.Z --verify-tag --generate-notes --title vX.Y.Z`). Its `release: published` event runs `.github/workflows/release.yml`, which publishes to npm under `latest`, or `next` for a version with a hyphen. Pushing the tag alone publishes nothing.
+5. Publish a GitHub Release on the tag (`gh release create vX.Y.Z --verify-tag --generate-notes`). Its `release: published` event runs `.github/workflows/release.yml`, which publishes to npm under `latest`, or `next` for a version with a hyphen. Pushing the tag alone publishes nothing.
 
 ## Testing notes
 
